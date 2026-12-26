@@ -7,8 +7,8 @@ import AudioControlPanel from '../components/AudioControlPanel.jsx';
 import ControlPanel from '../components/ControlPanel.jsx';
 import { DEFAULT_SETTINGS } from '../data/presets.js';
 
-export default function Dashboard({ hidden, recordingPage, videoRef, canvasRef, ...p }) {
-  const { settings, setSettings, update, audio, camera, tracking, activeChord } = p;
+export default function Dashboard({ hidden, recordingPage, videoRef, canvasRef, cursorRef, ...p }) {
+  const { settings, setSettings, update, audio, camera, tracking, activeChord, preset, presets, recording } = p;
   const [calibration, setCalibration] = useState(null); // { step, count, first }
 
   // Kalibrasi bebas sentuh: hitung mundur untuk dua pojok area gerak yang nyaman.
@@ -49,7 +49,19 @@ export default function Dashboard({ hidden, recordingPage, videoRef, canvasRef, 
       )}
       <div className={`dashboard ${recordingPage ? 'compact' : ''}`}>
         <div className="workspace">
-          <CameraView videoRef={videoRef} canvasRef={canvasRef} camera={camera} tracking={tracking} mirror={settings.tracking.mirror} activeChord={activeChord} calibrationText={calibrationText} />
+          <div className="preset-bar">
+            <label className="field">Preset chord
+              <select value={preset.id} onChange={(e) => update('presetId', e.target.value)}>
+                {presets.filter((x) => x.chords.length).map((x) => <option key={x.id} value={x.id}>{x.name} ({x.chords.length})</option>)}
+              </select>
+            </label>
+            <a className="btn" href="#/presets">+ Atur preset</a>
+          </div>
+          <CameraView
+            videoRef={videoRef} canvasRef={canvasRef} cursorRef={cursorRef} camera={camera} tracking={tracking}
+            mirror={settings.tracking.mirror} activeChord={activeChord} calibrationText={calibrationText}
+            chords={preset.chords} canExpand={recordingPage} recording={recording} audio={audio}
+          />
           <ChordInfo chordId={activeChord} />
           <AudioVisualizer enabled={audio.enabled} />
           <ControlPanel camera={camera} audio={audio} settings={settings} update={update} onReset={() => { camera.stop(); setSettings(DEFAULT_SETTINGS); }} />

@@ -17,5 +17,5 @@ export const DEFAULT_TRACKING = {
 };
 
 export const DEFAULT_SETTINGS = {
-  instrument: 'acoustic', volume: 0.8, sound: DEFAULT_SOUND, tracking: DEFAULT_TRACKING,
+  instrument: 'acoustic', presetId: 'default', volume: 0.8, sound: DEFAULT_SOUND, tracking: DEFAULT_TRACKING,
 };

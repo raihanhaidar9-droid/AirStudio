@@ -21,3 +21,17 @@ nav a[aria-current]{color:var(--text);background:rgba(59,130,246,.2)}
 .stage-start{position:absolute;right:10px;bottom:10px}
 @media (max-width:900px){.dashboard{grid-template-columns:minmax(0,1fr)}.stage{aspect-ratio:3/4;max-height:70vh}.statuses{margin-left:0}}
 @media (max-height:520px) and (orientation:landscape){.stage{aspect-ratio:auto;height:88vh;max-height:none}}
+.preset-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.preset-bar .field{margin:0}
+.wheel-pane,.cam-pane{position:absolute;inset:0}
+.wheel-pane{z-index:1;pointer-events:none}
+.cam-pane canvas{z-index:2}
+.badge,.calibration,.stage-start,.expand,.stage-toolbar{z-index:3}
+.expand{position:absolute;right:10px;top:10px}
+/* Layar besar: roda dan kamera 50:50 */
+.stage.split{position:fixed;inset:0;z-index:50;width:100%;height:100%;max-height:none;aspect-ratio:auto;border:0;border-radius:0;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:minmax(0,1fr) auto}
+.split .wheel-pane,.split .cam-pane{position:relative;overflow:hidden;min-height:0;min-width:0}
+.split video{filter:none}
+.stage-toolbar{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:10px;border-top:1px solid var(--line)}
+.stage-toolbar span{font-size:1.3rem;color:var(--cyan);min-width:9em;text-align:center}
+@media (max-aspect-ratio:1/1){.stage.split{grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) minmax(0,1fr) auto}.stage-toolbar{grid-column:1}}

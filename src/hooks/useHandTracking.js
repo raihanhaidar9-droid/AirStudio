@@ -1,23 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import { createSmoother } from '../utils/smoothing.js';
-import { createPinch, createSelector } from '../utils/chordDetection.js';
+import { createFistGate, createPinch, createSelector, isFist, isPointing } from '../utils/chordDetection.js';
 import { toWheel, videoToStage, wheelGeometry } from '../utils/coordinateUtils.js';
-import { CHORDS } from '../data/chords.js';
 
 const LOST_AFTER = 300; // ms toleransi sebelum tangan dianggap hilang
+const LOST_STOP = 5000; // chord berhenti bila tangan pergi selama ini (agar synth tidak berbunyi terus)
+const OPEN_SETTLE = 150; // ms setelah kepalan dibuka sebelum chord boleh dipilih
 
 // Alur: video -> MediaPipe -> fingertip -> smoothing -> sektor -> callback. Canvas digambar langsung,
 // React hanya di-update saat status berubah.
-export function useHandTracking({ active, enabled, videoRef, canvasRef, settings, onSector, onRetrigger }) {
+export function useHandTracking({ active, enabled, videoRef, canvasRef, cursorRef, chords, settings, onSector, onStop, onRetrigger }) {
   const [model, setModel] = useState({ status: 'idle', error: null });
   const [hand, setHand] = useState(false);
-  const [sector, setSector] = useState(null);
+  const [fist, setFist] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const landmarker = useRef(null);
   const api = useRef(null);
   const live = useRef({});
   const pointerRef = useRef(null); // posisi ternormalisasi panggung, untuk kalibrasi
-  live.current = { settings, onSector, onRetrigger, enabled };
+  live.current = { settings, chords, onSector, onStop, onRetrigger, enabled };
 
   useEffect(() => () => { landmarker.current?.close(); landmarker.current = null; }, []);
 
@@ -53,14 +54,25 @@ export function useHandTracking({ active, enabled, videoRef, canvasRef, settings
     let present = false;
     let tip = null;
     const smoother = createSmoother(() => live.current.settings.smoothing);
-    const selector = createSelector(() => live.current.settings.debounce);
+    const selector = createSelector(() => live.current.settings.debounce, () => live.current.chords.length);
+    const fistGate = createFistGate();
+    let closed = false;
+    let openedAt = 0;
+    let stopTimer = null;
+    let presetKey = live.current.chords.join();
     const pinch = createPinch();
     const canvas = canvasRef.current;
     const ctx = canvas.getContext('2d');
 
+    // Hanya sektor chord yang membunyikan suara. REST dan luar roda membiarkan suara berlanjut.
     const emit = (value) => {
-      setSector(value);
-      live.current.onSector(typeof value === 'number' ? CHORDS[value].id : null, value);
+      if (typeof value === 'number') live.current.onSector(live.current.chords[value]);
+    };
+    const moveCursor = (wheel) => {
+      const dot = cursorRef.current;
+      if (!dot) return;
+      dot.style.display = wheel ? '' : 'none';
+      if (wheel) { dot.setAttribute('cx', wheel.x * 100); dot.setAttribute('cy', wheel.y * 100); }
     };
     const setPresent = (v) => { if (v !== present) { present = v; setHand(v); } };
 
@@ -92,6 +104,8 @@ export function useHandTracking({ active, enabled, videoRef, canvasRef, settings
       const all = result.landmarks.map((lm) => lm.map((p) => videoToStage(p, size, stage, s.mirror)));
       all.forEach((pts) => drawHand(ctx, pts, api.current.CONNECTIONS));
 
+      if (presetKey !== live.current.chords.join()) { presetKey = live.current.chords.join(); selector.reset(); }
+
       if (all.length) {
         // Dengan dua tangan, ikuti tangan yang paling dekat dengan posisi sebelumnya.
         let i = 0;
@@ -100,46 +114,66 @@ export function useHandTracking({ active, enabled, videoRef, canvasRef, settings
           i = dist(all[1]) < dist(all[0]) ? 1 : 0;
         }
         lastSeen = now;
+        clearTimeout(stopTimer);
+        stopTimer = null;
         setPresent(true);
         tip = smoother.next(all[i][8], now);
         pointerRef.current = { x: tip.x / stage.w, y: tip.y / stage.h };
         const wheel = toWheel(tip, stage, s);
         const { cx, cy, R } = wheelGeometry(stage);
+
+        // Landmark mentah dalam piksel video agar rasio aspek tidak mendistorsi bentuk tangan.
+        const hand = result.landmarks[i].map((p) => ({ x: p.x * size.w, y: p.y * size.h, z: p.z * size.w }));
+        const fistNow = fistGate(isFist(hand), now);
+        if (fistNow !== closed) {
+          closed = fistNow;
+          setFist(closed);
+          if (closed) { if (live.current.enabled) live.current.onStop(); }
+          else openedAt = now;
+          selector.reset();
+        }
+        // Saat mengepal (atau jari mulai menutup) tidak ada chord yang dipilih.
+        if (closed || isFist(hand)) { moveCursor(null); return; }
         drawPointer(ctx, { x: cx + wheel.x * R, y: cy + wheel.y * R });
+        moveCursor(wheel);
         if (!live.current.enabled) { selector.reset(); return; }
+        if (now - openedAt < OPEN_SETTLE || !isPointing(hand)) return;
         const change = selector.update(wheel, now);
         if (change.changed) emit(change.current);
-        if (pinch(result.landmarks[i]) && s.pinchRetrigger && typeof selector.current === 'number') {
-          live.current.onRetrigger(CHORDS[selector.current].id);
+        if (pinch(hand) && s.pinchRetrigger && typeof selector.current === 'number') {
+          live.current.onRetrigger(live.current.chords[selector.current]);
         }
       } else if (present && now - lastSeen > LOST_AFTER) {
         setPresent(false);
         tip = null;
         pointerRef.current = null;
         smoother.reset();
-        const sounding = selector.current !== null;
         selector.reset();
-        if (sounding) emit(null); // jangan mematikan progression yang sedang berjalan
+        moveCursor(null);
+        stopTimer = setTimeout(() => { if (live.current.enabled) live.current.onStop(); }, LOST_STOP);
       }
     };
     raf = requestAnimationFrame(frame);
 
     return () => {
       cancelAnimationFrame(raf);
+      clearTimeout(stopTimer);
+      moveCursor(null);
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       pointerRef.current = null;
       setHand(false);
-      emit(null);
+      setFist(false);
+      live.current.onStop();
     };
-  }, [active, model.status, videoRef, canvasRef]);
+  }, [active, model.status, videoRef, canvasRef, cursorRef]);
 
-  // Saat halaman lain dibuka, lepaskan chord.
+  // Saat halaman lain dibuka, hentikan chord.
   useEffect(() => {
-    if (!enabled) { setSector(null); live.current.onSector(null, null); }
+    if (!enabled) live.current.onStop();
   }, [enabled]);
 
-  return { model, hand, sector, pointerRef, retry: () => setAttempt((n) => n + 1) };
+  return { model, hand, fist, pointerRef, retry: () => setAttempt((n) => n + 1) };
 }
 
 function drawHand(ctx, pts, connections) {

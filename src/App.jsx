@@ -9,8 +9,10 @@ import { useHandTracking } from './hooks/useHandTracking.js';
 import { audioEngine } from './services/audioEngine.js';
 import { createRecorder } from './services/recordingEngine.js';
 import { DEFAULT_SETTINGS } from './data/presets.js';
+import { DEFAULT_PRESET, cleanPresets, resolvePreset } from './data/chordPresets.js';
 
 const pages = {
+  presets: lazy(() => import('./pages/Presets.jsx')),
   library: lazy(() => import('./pages/ChordLibrary.jsx')),
   progression: lazy(() => import('./pages/Progression.jsx')),
   recording: lazy(() => import('./pages/Recording.jsx')),
@@ -25,6 +27,10 @@ export default function App() {
   const [activeChord, setActiveChord] = useState(null);
   const videoRef = useRef(null);
   const canvasRef = useRef(null);
+  const cursorRef = useRef(null);
+  const [storedPresets, setPresets] = usePersistentState('chordPresets', []);
+  const presets = cleanPresets(storedPresets);
+  const preset = resolvePreset(presets, settings.presetId);
   const camera = useCamera(videoRef);
   const audio = useAudioEngine(settings);
   const recorder = useRef(createRecorder()).current;
@@ -60,11 +66,11 @@ export default function App() {
     enabled: page === 'studio' || page === 'recording',
     videoRef,
     canvasRef,
+    cursorRef,
+    chords: preset.chords,
     settings: settings.tracking,
-    onSector: (chordId) => {
-      setActiveChord(chordId);
-      if (chordId) audioEngine.play(chordId); else audioEngine.release();
-    },
+    onSector: (chordId) => { setActiveChord(chordId); audioEngine.play(chordId); },
+    onStop: () => { setActiveChord(null); audioEngine.release(); },
     onRetrigger: (chordId) => audioEngine.play(chordId),
   });
 
@@ -80,7 +86,7 @@ export default function App() {
     },
   };
 
-  const shared = { settings, setSettings, update, updateSound, audio, camera, tracking, recording, activeChord };
+  const shared = { settings, setSettings, update, updateSound, audio, camera, tracking, recording, activeChord, preset, presets: [DEFAULT_PRESET, ...presets], setPresets };
   const Page = pages[page];
 
   return (
@@ -94,7 +100,7 @@ export default function App() {
       )}
       <main>
         {/* Studio selalu terpasang agar kamera tidak pernah restart saat pindah halaman. */}
-        <Dashboard {...shared} videoRef={videoRef} canvasRef={canvasRef} hidden={Boolean(Page)} recordingPage={page === 'recording'} />
+        <Dashboard {...shared} videoRef={videoRef} canvasRef={canvasRef} cursorRef={cursorRef} hidden={Boolean(Page)} recordingPage={page === 'recording'} />
         {Page && (
           <Suspense fallback={<div className="page panel">Memuat…</div>}>
             <Page {...shared} />

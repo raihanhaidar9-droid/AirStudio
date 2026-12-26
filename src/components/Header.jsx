@@ -1,4 +1,4 @@
-const LINKS = [['studio', 'Studio'], ['library', 'Chord Library'], ['progression', 'Progression'], ['recording', 'Recording'], ['settings', 'Settings']];
+const LINKS = [['studio', 'Studio'], ['presets', 'Preset Chord'], ['library', 'Chord Library'], ['progression', 'Progression'], ['recording', 'Recording'], ['settings', 'Settings']];
 
 export default function Header({ page, camera, audio, recording }) {
   return (

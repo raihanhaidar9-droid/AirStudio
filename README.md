@@ -26,8 +26,19 @@ Kamera hanya bisa dipakai di `localhost` atau HTTPS. Membuka dari HP lewat `http
 1. Tekan **Enable Audio**, lalu **Start Camera** dan izinkan kamera.
 2. Pilih instrumen.
 3. Arahkan ujung telunjuk ke salah satu dari 12 sektor.
-4. Lingkaran tengah (REST) atau tangan keluar layar menghentikan chord.
-5. Bunyikan ulang chord yang sama dengan cubit (ibu jari + telunjuk), atau keluar lalu masuk lagi.
+4. **Kepalkan tangan untuk menghentikan suara.** Buka tangan, tunjuk chord, lalu suara berbunyi lagi.
+5. Lingkaran tengah (REST) tidak memutus suara: chord berlanjut sesuai sustain. Tangan yang hilang lebih dari 5 detik menghentikan suara.
+6. Bunyikan ulang chord yang sama dengan cubit (ibu jari + telunjuk), atau lewat REST lalu masuk lagi.
+
+## Preset chord
+
+Menu **Preset Chord**: buat preset, lalu **Add Chord** (pilih nada dasar dan jenis: triad, sus, 6/add, 7, 9, 11, 13).
+Satu preset berisi maksimal 16 chord. Pilih preset aktif dari Studio. Roda hanya menampilkan chord di preset itu.
+
+## Layar besar saat rekaman
+
+Di halaman **Recording**, tekan **Perbesar layar** untuk tampilan roda dan kamera 50:50 (atas-bawah di HP).
+Yang direkam adalah chord yang dimainkan (bisa diekspor WAV/MIDI), bukan video.
 
 Jika sektor bawah sulit dijangkau, kecilkan **Detection Area** atau jalankan **Hand Calibration** di Settings.
 Gunakan pencahayaan yang cukup.
@@ -75,8 +86,7 @@ Jika folder `.github` tidak ikut terunggah (misalnya unggah lewat browser), work
 
 Alur: `Webcam → MediaPipe → landmark 8 → EMA → sudut polar → hysteresis + debounce → instrumen → output`.
 
-**Menambah chord:** tambahkan baris di `src/data/chords.js`. Roda saat ini dibuat untuk 12 sektor;
-bila jumlahnya berubah, sesuaikan `ChordWheel.jsx` (sudut 30°) dan argumen `count` pada `detectSector`.
+**Menambah jenis chord:** tambahkan baris di `TYPE_TABLE` pada `src/data/chords.js`.
 
 ## Offline
 

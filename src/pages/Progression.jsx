@@ -1,12 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import * as Tone from 'tone';
 import Slider from '../components/Slider.jsx';
-import { CHORDS, getChord } from '../data/chords.js';
+import { getChord } from '../data/chords.js';
 import { audioEngine } from '../services/audioEngine.js';
 import { createScheduler } from '../services/scheduler.js';
 import { usePersistentState } from '../hooks/usePersistentState.js';
 
-export default function Progression({ audio, recording }) {
+export default function Progression({ audio, recording, preset }) {
   const [prog, setProg] = usePersistentState('progression', { chords: ['C', 'G', 'Am', 'F'], bpm: 90, beats: 4, loop: true });
   const [playing, setPlaying] = useState(false);
   const [index, setIndex] = useState(-1);
@@ -54,8 +54,8 @@ export default function Progression({ audio, recording }) {
     <div className="page">
       <h1>Chord Progression</h1>
       <div className="panel">
-        <span className="eyebrow">Tambah chord</span>
-        <div className="row wrap">{CHORDS.map((c) => <button className="btn" key={c.id} onClick={() => patch({ chords: [...chords, c.id] })}>+ {c.id}</button>)}</div>
+        <span className="eyebrow">Tambah chord dari preset “{preset.name}”</span>
+        <div className="row wrap">{preset.chords.map((id) => <button className="btn" key={id} onClick={() => patch({ chords: [...chords, id] })}>+ {id}</button>)}</div>
       </div>
       <ol className="sequence">
         {chords.map((id, i) => (

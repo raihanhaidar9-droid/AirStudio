@@ -8,8 +8,10 @@ export function videoToStage(p, video, stage, mirror) {
   return { x: mirror ? stage.w - x : x, y };
 }
 
+export const WHEEL_SCALE = 0.36; // radius roda relatif sisi terpendek area kamera
+
 export function wheelGeometry(stage) {
-  const R = Math.min(stage.w, stage.h) * 0.45;
+  const R = Math.min(stage.w, stage.h) * WHEEL_SCALE;
   return { cx: stage.w / 2, cy: stage.h / 2, R };
 }
 

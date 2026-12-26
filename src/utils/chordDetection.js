@@ -24,14 +24,14 @@ export function detectSector(point, previous = null, count = 12) {
 }
 
 // Debounce: perubahan baru diterima setelah stabil selama `ms`. Hanya mengembalikan event saat berubah.
-export function createSelector(getDebounce) {
+export function createSelector(getDebounce, getCount = () => 12) {
   let current = null;
   let candidate = null;
   let since = 0;
   return {
     get current() { return current; },
     update(point, now) {
-      const next = point ? detectSector(point, candidate) : null;
+      const next = point ? detectSector(point, candidate, getCount()) : null;
       if (next !== candidate) { candidate = next; since = now; }
       if (candidate !== current && now - since >= getDebounce()) {
         current = candidate;
@@ -52,5 +52,30 @@ export function createPinch() {
     if (!closed && ratio < 0.25) { closed = true; return true; }
     if (closed && ratio > 0.45) closed = false;
     return false;
+  };
+}
+
+// Kepalan: keempat ujung jari (selain ibu jari) terlipat mendekati pergelangan.
+// Pose menunjuk bukan kepalan karena telunjuk masih lurus.
+export function isFist(lm) {
+  const fromWrist = (i) => Math.hypot(lm[i].x - lm[0].x, lm[i].y - lm[0].y, (lm[i].z || 0) - (lm[0].z || 0));
+  return [[8, 6], [12, 10], [16, 14], [20, 18]].every(([tip, pip]) => fromWrist(tip) < fromWrist(pip) * 1.05);
+}
+
+// Telunjuk cukup lurus untuk memilih chord. Mencegah salah pilih saat tangan sedang mengepal.
+export function isPointing(lm) {
+  const fromWrist = (i) => Math.hypot(lm[i].x - lm[0].x, lm[i].y - lm[0].y, (lm[i].z || 0) - (lm[0].z || 0));
+  return fromWrist(8) > fromWrist(6) * 1.15;
+}
+
+// Perubahan status kepalan baru diterima setelah stabil, agar tidak berkedip.
+export function createFistGate(holdMs = 120) {
+  let closed = false;
+  let since = null;
+  return (fist, now) => {
+    if (fist === closed) since = null;
+    else if (since === null) since = now;
+    else if (now - since >= holdMs) { closed = fist; since = null; }
+    return closed;
   };
 }
